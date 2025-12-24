@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MathHero Tahap 1 & 2</title>
+
+<style>
+body{
+  font-family:"Comic Sans MS",Arial,sans-serif;
+  margin:0;padding:10px;text-align:center;
+  background:linear-gradient(-45deg,#ff9a9e,#fad0c4,#a1c4fd,#c2e9fb);
+  background-size:400% 400%;
+  animation:gradientBG 15s ease infinite;
+}
+@keyframes gradientBG{
+  0%{background-position:0% 50%}
+  50%{background-position:100% 50%}
+  100%{background-position:0% 50%}
+}
+.container{
+  max-width:420px;margin:auto;
+  background:#fff;padding:15px;
+  border-radius:15px;
+  box-shadow:0 5px 15px rgba(0,0,0,.2);
+}
+button,input,select{
+  width:100%;padding:10px;margin:6px 0;
+  font-size:16px;border-radius:8px;
+}
+button{background:#ff9800;color:#fff;font-weight:bold;border:none}
+.hidden{display:none}
+.flex{display:flex;gap:8px}
+.flex button,.flex select{flex:1}
+.info{display:flex;justify-content:space-between;font-size:14px}
+.homeBtn{background:#4caf50}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<h2>🎉 MathHero 🎉</h2>
+
+<!-- PASSWORD -->
+<div id="passBox">
+  <input type="password" id="pass" placeholder="Password">
+  <button onclick="checkPass()">Masuk</button>
+</div>
+
+<!-- LOGIN -->
+<div id="loginBox" class="hidden">
+  <input type="text" id="name" placeholder="Nama pelajar">
+  <select id="level">
+    <option value="">Pilih Tahap</option>
+    <option value="1">Tahap 1</option>
+    <option value="2">Tahap 2</option>
+  </select>
+  <button onclick="login()">Teruskan</button>
+</div>
+
+<!-- MENU -->
+<div id="menuBox" class="hidden">
+  <h3>Pilih Latihan</h3>
+  <button onclick="setMode('add')">➕ Tambah</button>
+  <button onclick="setMode('sub')">➖ Tolak</button>
+  <button onclick="setMode('mul')">✖️ Darab</button>
+  <button onclick="setMode('div')">➗ Bahagi</button>
+</div>
+
+<!-- GAME -->
+<div id="gameBox" class="hidden">
+  <h3><span id="player"></span> (Tahap <span id="playerLevel"></span>)</h3>
+
+  <div class="flex">
+    <select id="difficulty" onchange="restartGame()">
+      <option value="easy">Easy</option>
+      <option value="medium">Medium</option>
+      <option value="hard" selected>Hard</option>
+    </select>
+    <button class="homeBtn" onclick="goHome()">🏠 Home</button>
+  </div>
+
+  <h2 id="question"></h2>
+  <input type="number" id="answer" placeholder="Jawapan">
+
+  <div class="flex">
+    <button onclick="checkAns()">Semak</button>
+    <button onclick="nextQ()">Soalan ➡️</button>
+  </div>
+
+  <p id="feedback"></p>
+
+  <div class="info">
+    <span>⏱️ <span id="time"></span></span>
+    <span>⭐ <span id="score">0</span></span>
+    <span>❤️ <span id="lives">3</span></span>
+  </div>
+
+  <div id="gameOver" class="hidden">
+    <h3>💀 Nyawa Habis!</h3>
+    <button onclick="restartGame()">🔄 Start Over Again</button>
+  </div>
+</div>
+</div>
+
+<script>
+const PASSWORD="sifir123";
+let a,b,ans,mode="add";
+let score=0,lives=3,time,maxTime=10,timer,answered=false;
+let level=1;
+
+/* ELEMENT */
+const passBox=document.getElementById("passBox");
+const loginBox=document.getElementById("loginBox");
+const menuBox=document.getElementById("menuBox");
+const gameBox=document.getElementById("gameBox");
+const gameOver=document.getElementById("gameOver");
+
+const pass=document.getElementById("pass");
+const nameInput=document.getElementById("name");
+const levelInput=document.getElementById("level");
+const player=document.getElementById("player");
+const playerLevel=document.getElementById("playerLevel");
+const difficulty=document.getElementById("difficulty");
+
+const question=document.getElementById("question");
+const answer=document.getElementById("answer");
+const feedback=document.getElementById("feedback");
+
+const scoreEl=document.getElementById("score");
+const livesEl=document.getElementById("lives");
+const timeEl=document.getElementById("time");
+
+/* UTIL */
+const rand=(min,max)=>Math.floor(Math.random()*(max-min+1))+min;
+
+/* FLOW */
+function checkPass(){
+  if(pass.value===PASSWORD){
+    passBox.classList.add("hidden");
+    loginBox.classList.remove("hidden");
+  }else alert("Password salah");
+}
+
+function login(){
+  if(!nameInput.value||!levelInput.value){
+    alert("Sila isi nama & tahap");
+    return;
+  }
+  player.textContent=nameInput.value;
+  level=Number(levelInput.value);
+  playerLevel.textContent=level;
+  loginBox.classList.add("hidden");
+  menuBox.classList.remove("hidden");
+}
+
+function goHome(){
+  clearInterval(timer);
+  score=0;scoreEl.textContent=0;
+  feedback.textContent="";
+  answer.value="";
+  gameOver.classList.add("hidden");
+  gameBox.classList.add("hidden");
+  menuBox.classList.remove("hidden");
+}
+
+function setMode(m){
+  if(m==="div" && level===1){
+    alert("Bahagi hanya untuk Tahap 2");
+    return;
+  }
+  mode=m;
+  menuBox.classList.add("hidden");
+  gameBox.classList.remove("hidden");
+  restartGame();
+}
+
+/* DIFFICULTY */
+function applyDifficulty(){
+  let d=difficulty.value;
+  if(d==="easy"){maxTime=null;lives=5}
+  else if(d==="medium"){maxTime=15;lives=3}
+  else{maxTime=10;lives=3}
+  livesEl.textContent=lives;
+}
+
+/* QUESTION GENERATOR */
+function generateQ(){
+  if(level===1){
+    if(mode==="add"||mode==="sub"){
+      a=rand(1,20); b=rand(1,20);
+    }else{
+      a=rand(1,10); b=rand(1,10);
+    }
+  }else{
+    if(mode==="add"||mode==="sub"){
+      a=rand(50,1000); b=rand(50,1000);
+    }else{
+      a=rand(1,50); b=rand(1,50);
+    }
+  }
+
+  if(mode==="add"){
+    ans=a+b; question.textContent=`${a} + ${b}`;
+  }
+  if(mode==="sub"){
+    if(b>a)[a,b]=[b,a];
+    ans=a-b; question.textContent=`${a} − ${b}`;
+  }
+  if(mode==="mul"){
+    ans=a*b; question.textContent=`${a} × ${b}`;
+  }
+  if(mode==="div"){
+    ans=b; question.textContent=`${a*b} ÷ ${a}`;
+  }
+}
+
+/* GAME FLOW */
+function startTimer(){
+  if(maxTime===null){timeEl.textContent="∞";return;}
+  time=maxTime;timeEl.textContent=time;
+  timer=setInterval(()=>{
+    time--;timeEl.textContent=time;
+    if(time<=0){clearInterval(timer);loseLife()}
+  },1000);
+}
+
+function nextQ(){
+  if(answer.value===""||!answered){
+    feedback.textContent="⚠️ Sila jawab & tekan SEMAK dahulu!";
+    return;
+  }
+  answered=false;
+  answer.value="";
+  feedback.textContent="";
+  clearInterval(timer);
+  generateQ();
+  startTimer();
+}
+
+function checkAns(){
+  if(answer.value===""){feedback.textContent="Isi jawapan";return;}
+  answered=true;
+  clearInterval(timer);
+  if(Number(answer.value)===ans){
+    score++;scoreEl.textContent=score;
+    feedback.textContent="✅ Betul!";
+  }else loseLife();
+}
+
+function loseLife(){
+  lives--;livesEl.textContent=lives;
+  feedback.textContent=`❌ Salah! Jawapan ${ans}`;
+  if(lives<=0){
+    gameOver.classList.remove("hidden");
+    gameBox.querySelectorAll("input,select").forEach(e=>e.disabled=true);
+  }
+}
+
+function restartGame(){
+  clearInterval(timer);
+  score=0;scoreEl.textContent=0;
+  applyDifficulty();
+  answered=false;
+  answer.value="";
+  feedback.textContent="";
+  gameOver.classList.add("hidden");
+  gameBox.querySelectorAll("input,select").forEach(e=>e.disabled=false);
+  generateQ();
+  startTimer();
+}
+</script>
+</body>
+</html>
